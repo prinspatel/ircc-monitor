@@ -1,0 +1,20 @@
+
+name: IRCC Website Monitor
+
+on:
+  schedule:
+    - cron: '*/15 8-15 * * 1-5'
+      timezone: America/Toronto
+
+  workflow_dispatch:
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run IRCC monitoring
+        run: echo "IRCC monitoring schedule activated"
