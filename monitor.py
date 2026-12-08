@@ -1,52 +1,60 @@
 
 import os
 import json
-import time
 import requests
 import xml.etree.ElementTree as ET
 
 from pathlib import Path
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin, urlparse, parse_qs
 
-# --------------------------------------------------
+# ==================================================
 # CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
+# Official IRCC RSS feed
 NEWS_FEED_URL = (
     "https://api.io.canada.ca/io-server/gc/news/en/v2"
     "?dept=departmentofcitizenshipandimmigration"
     "&sort=publishedDate&orderBy=desc"
     "&publishedDate%3E=2021-07-23"
     "&pick=50&format=atom"
-    "&atomtitle=Immigration%20Refugees%20and%20Citizenship%20Canada"
+    "&atomtitle=Immigration,%20Refugees%20and%20Citizenship%20Canada"
 )
 
-DRAWS_INDEX_URL = (
+# Official IRCC Express Entry draw data
+DRAWS_JSON_URL = (
+    "https://www.canada.ca/content/dam/ircc/"
+    "documents/json/ee_rounds_123_en.json"
+)
+
+DRAW_DETAIL_URL = (
     "https://www.canada.ca/en/immigration-refugees-citizenship/"
     "corporate/mandate/policies-operational-instructions-agreements/"
-    "ministerial-instructions/express-entry-rounds.html"
+    "ministerial-instructions/express-entry-rounds/invitations.html?q="
 )
 
 STATE_FILE = Path("state.json")
 
 HEADERS = {
-    "User-Agent": "IRCC-Official-Monitor/2.0"
+    "User-Agent": "IRCC-Official-Monitor/3.0"
 }
 
 session = requests.Session()
 session.headers.update(HEADERS)
 
 
-# --------------------------------------------------
+# ==================================================
 # TELEGRAM
-# --------------------------------------------------
+# ==================================================
 
 def notify(message):
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+    url = (
+        f"https://api.telegram.org/bot"
+        f"{BOT_TOKEN}/sendMessage"
+    )
 
     response = session.post(
         url,
@@ -63,95 +71,86 @@ def notify(message):
     result = response.json()
 
     if not result.get("ok"):
-        raise RuntimeError(f"Telegram error: {result}")
+        raise RuntimeError(
+            f"Telegram API error: {result}"
+        )
 
     print("Telegram notification sent.")
 
 
-# --------------------------------------------------
-# WEBSITE REQUESTS
-# --------------------------------------------------
-
-def get_page(url):
-    response = session.get(url, timeout=30)
-    response.raise_for_status()
-    return response.text
-
-
-def clean_text(html):
-    soup = BeautifulSoup(html, "html.parser")
-
-    main = (
-        soup.select_one("#wb-cont")
-        or soup.select_one("main")
-        or soup.body
-        or soup
-    )
-
-    for tag in main.select(
-        "script, style, nav, footer, header, noscript"
-    ):
-        tag.decompose()
-
-    return "\n".join(
-        line.strip()
-        for line in main.get_text("\n").splitlines()
-        if line.strip()
-    )
-
-
-# --------------------------------------------------
+# ==================================================
 # STATE MANAGEMENT
-# --------------------------------------------------
+# ==================================================
 
 def load_state():
     if STATE_FILE.exists():
-        state = json.loads(
-            STATE_FILE.read_text(encoding="utf-8")
-        )
+        try:
+            state = json.loads(
+                STATE_FILE.read_text(encoding="utf-8")
+            )
+        except (json.JSONDecodeError, OSError):
+            state = {}
     else:
         state = {}
 
-    state.setdefault("news_initialized", False)
-    state.setdefault("news_ids", [])
+    # New monitoring version: establish a clean baseline
+    if state.get("schema_version") != 3:
+        print("New monitor version. Creating fresh baseline.")
 
-    state.setdefault("draws_initialized", False)
-    state.setdefault("draw_ids", [])
+        state = {
+            "schema_version": 3,
+            "news_initialized": False,
+            "news_ids": [],
+            "draws_initialized": False,
+            "draw_ids": []
+        }
 
     return state
 
 
 def save_state(state):
-    temporary_file = Path("state.tmp")
+    temp_file = Path("state.tmp")
 
-    temporary_file.write_text(
-        json.dumps(state, indent=2, ensure_ascii=False),
+    temp_file.write_text(
+        json.dumps(
+            state,
+            indent=2,
+            ensure_ascii=False
+        ),
         encoding="utf-8"
     )
 
-    temporary_file.replace(STATE_FILE)
+    temp_file.replace(STATE_FILE)
 
 
-# --------------------------------------------------
-# IRCC NEWS MONITOR
-# --------------------------------------------------
+# ==================================================
+# IRCC NEWS RSS
+# ==================================================
 
-def get_news_entries():
-    xml = get_page(NEWS_FEED_URL)
-    root = ET.fromstring(xml)
+def get_news():
+    response = session.get(
+        NEWS_FEED_URL,
+        timeout=30
+    )
+
+    response.raise_for_status()
+
+    root = ET.fromstring(response.content)
 
     entries = []
 
     for entry in root.iter():
-        if entry.tag.split("}")[-1] not in ("entry", "item"):
+
+        if entry.tag.split("}")[-1] != "entry":
             continue
 
         item = {}
 
         for child in entry:
+
             name = child.tag.split("}")[-1]
 
-            if name in ("id", "guid"):
+            if name == "id":
                 item["id"] = child.text or ""
 
             elif name == "title":
@@ -160,19 +159,21 @@ def get_news_entries():
                 ).strip()
 
             elif name == "link":
-                item["link"] = (
-                    child.attrib.get("href")
-                    or child.text
-                    or ""
-                )
+                if child.attrib.get("rel", "alternate") == "alternate":
+                    item["link"] = (
+                        child.attrib.get("href")
+                        or child.text
+                        or ""
+                    )
 
-            elif name in ("published", "updated", "pubDate"):
+            elif name in ("published", "updated"):
                 item["date"] = child.text or ""
 
-            elif name in ("summary", "description", "content"):
-                item["summary"] = "".join(
-                    child.itertext()
-                ).strip()
+            elif name in ("summary", "content"):
+                raw = "".join(child.itertext())
+                item["summary"] = BeautifulSoup(
+                    raw, "html.parser"
+                ).get_text(" ", strip=True)
 
         identity = item.get("id") or item.get("link")
 
@@ -180,11 +181,18 @@ def get_news_entries():
             item["id"] = identity
             entries.append(item)
 
+    if not entries:
+        raise RuntimeError(
+            "IRCC RSS feed returned zero entries. "
+            "Check the official feed response."
+        )
+
     return entries
 
 
 def monitor_news(state):
-    entries = get_news_entries()
+
+    entries = get_news()
 
     current_ids = [
         item["id"] for item in entries
@@ -192,163 +200,189 @@ def monitor_news(state):
 
     old_ids = set(state["news_ids"])
 
+    print(f"IRCC news entries retrieved: {len(entries)}")
+
+    # First run: save existing news without alerting
     if not state["news_initialized"]:
+
+        state["news_ids"] = current_ids[:200]
+        state["news_initialized"] = True
+
+        save_state(state)
+
         print(
-            f"News baseline saved: {len(entries)} entries."
+            f"News baseline saved: {len(current_ids)} entries."
         )
 
-    else:
-        new_entries = [
-            item for item in entries
-            if item["id"] not in old_ids
-        ]
+        return
 
-        for item in reversed(new_entries):
-            notify(
-                "🆕 NEW OFFICIAL IRCC ANNOUNCEMENT\n\n"
-                f"Title: {item['title']}\n"
-                f"Date: {item.get('date', 'Not provided')}\n\n"
-                f"{item.get('summary', '')[:1200]}\n\n"
-                f"Official source:\n{item.get('link', NEWS_FEED_URL)}"
-            )
+    new_entries = [
+        item for item in reversed(entries)
+        if item["id"] not in old_ids
+    ]
 
-            time.sleep(1)
+    for item in new_entries:
 
-        print(f"New IRCC announcements: {len(new_entries)}")
-
-    state["news_ids"] = current_ids[:100]
-    state["news_initialized"] = True
-
-
-# --------------------------------------------------
-# EXPRESS ENTRY DRAW MONITOR
-# --------------------------------------------------
-
-def get_draw_links():
-    html = get_page(DRAWS_INDEX_URL)
-    soup = BeautifulSoup(html, "html.parser")
-
-    links = {}
-
-    for anchor in soup.select("a[href]"):
-        href = urljoin(
-            DRAWS_INDEX_URL,
-            anchor["href"]
+        message = (
+            "🆕 NEW OFFICIAL IRCC ANNOUNCEMENT\n\n"
+            f"Title: {item['title']}\n"
+            f"Date: {item.get('date', 'Not provided')}\n\n"
+            f"{item.get('summary', '')[:1200]}\n\n"
+            "Official source:\n"
+            f"{item.get('link', NEWS_FEED_URL)}"
         )
 
-        if "express-entry-rounds/invitations.html" not in href:
-            continue
+        notify(message)
 
-        parsed = urlparse(href)
-        params = parse_qs(parsed.query)
+        state["news_ids"].append(item["id"])
+        state["news_ids"] = state["news_ids"][-200:]
 
-        draw_number = params.get("q", [""])[0]
+        save_state(state)
 
-        if not draw_number:
-            continue
-
-        links[draw_number] = href
-
-    return links
+    print(f"New IRCC announcements: {len(new_entries)}")
 
 
-def get_draw_details(url):
-    html = get_page(url)
-    text = clean_text(html)
+# ==================================================
+# EXPRESS ENTRY DRAWS - OFFICIAL JSON
+# ==================================================
 
-    return text
+def get_draws():
+
+    response = session.get(
+        DRAWS_JSON_URL,
+        timeout=30
+    )
+
+    response.raise_for_status()
+
+    data = response.json()
+
+    rounds = data.get("rounds")
+
+    if not isinstance(rounds, list) or not rounds:
+        raise RuntimeError(
+            "Official IRCC draw JSON returned no draw records."
+        )
+
+    return rounds
 
 
 def monitor_draws(state):
-    draw_links = get_draw_links()
+
+    rounds = get_draws()
 
     print(
-        f"Express Entry draw records discovered: {len(draw_links)}"
+        f"Express Entry draw records discovered: {len(rounds)}"
     )
 
-    if not draw_links:
-        print(
-            "WARNING: No individual draw links found. "
-            "The official page may have changed its structure."
-        )
-        return
+    current_ids = [
+        str(draw["drawNumber"])
+        for draw in rounds
+        if draw.get("drawNumber")
+    ]
 
-    current_ids = list(draw_links.keys())
+    if not current_ids:
+        raise RuntimeError(
+            "No valid Express Entry draw numbers found."
+        )
+
     old_ids = set(state["draw_ids"])
 
+    # First run: save existing draws without alerting
     if not state["draws_initialized"]:
+
+        state["draw_ids"] = current_ids[:500]
+        state["draws_initialized"] = True
+
+        save_state(state)
+
         print(
             f"Express Entry baseline saved: {len(current_ids)} draws."
         )
 
-    else:
-        new_draws = [
-            draw_id for draw_id in current_ids
-            if draw_id not in old_ids
-        ]
+        return
 
-        for draw_id in new_draws:
-            url = draw_links[draw_id]
+    new_draws = [
+        draw for draw in rounds
+        if str(draw.get("drawNumber", "")) not in old_ids
+    ]
 
-            try:
-                details = get_draw_details(url)
+    for draw in reversed(new_draws):
 
-                notify(
-                    "📊 NEW EXPRESS ENTRY DRAW DETECTED\n\n"
-                    f"Draw number: #{draw_id}\n\n"
-                    f"{details[:2300]}\n\n"
-                    f"Official source:\n{url}"
-                )
+        number = str(draw.get("drawNumber", ""))
+        date = draw.get("drawDateFull", "Not provided")
+        category = draw.get("drawName", "Not provided")
+        invitations = draw.get("drawSize", "Not provided")
+        crs = draw.get("drawCRS", "Not provided")
 
-                time.sleep(1)
+        url = DRAW_DETAIL_URL + number
 
-            except Exception as error:
-                print(
-                    f"Could not retrieve draw #{draw_id}: {error}"
-                )
-                raise
+        message = (
+            "📊 NEW EXPRESS ENTRY DRAW\n\n"
+            f"Draw number: #{number}\n"
+            f"Date: {date}\n"
+            f"Category: {category}\n"
+            f"Invitations issued: {invitations}\n"
+            f"CRS cut-off: {crs}\n\n"
+            "Official IRCC source:\n"
+            f"{url}"
+        )
 
-        print(f"New Express Entry draws: {len(new_draws)}")
+        notify(message)
 
-    state["draw_ids"] = current_ids[:200]
-    state["draws_initialized"] = True
+        state["draw_ids"].append(number)
+        state["draw_ids"] = state["draw_ids"][-500:]
+
+        save_state(state)
+
+    print(f"New Express Entry draws: {len(new_draws)}")
 
 
-# --------------------------------------------------
-# MAIN MONITOR
-# --------------------------------------------------
+# ==================================================
+# MAIN
+# ==================================================
 
 def main():
-    print("Starting IRCC monitoring...")
+
+    print("================================")
+    print("IRCC MONITOR STARTED")
+    print("================================")
 
     state = load_state()
 
+    # Monitor both official sources
     monitor_news(state)
     monitor_draws(state)
 
     save_state(state)
 
-    print("IRCC monitoring completed.")
+    print("================================")
+    print("MONITORING COMPLETED SUCCESSFULLY")
     print("Monitoring history saved.")
+    print("================================")
 
 
 if __name__ == "__main__":
+
     try:
         main()
 
     except Exception as error:
+
         print(f"MONITORING ERROR: {error}")
 
         try:
             notify(
                 "⚠️ IRCC MONITORING ERROR\n\n"
                 f"{str(error)[:1500]}\n\n"
-                "Please check GitHub Actions."
+                "Please check GitHub Actions logs."
             )
 
         except Exception as notification_error:
+
             print(
-                f"Telegram error: {notification_error}"
+                f"Telegram notification error: "
+                f"{notification_error}"
             )
 
         raise
