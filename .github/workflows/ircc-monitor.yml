@@ -1,17 +1,14 @@
-
-
 name: IRCC Website Monitor
 
 on:
-  schedule:
-    - cron: '7,22,37,52 * * * *'
-      timezone: America/Toronto
-
   workflow_dispatch:
-
 
 permissions:
   contents: write
+
+concurrency:
+  group: ircc-monitor
+  cancel-in-progress: false
 
 jobs:
   monitor:
@@ -37,6 +34,7 @@ jobs:
         run: python monitor.py
 
       - name: Save monitoring history
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
