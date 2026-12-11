@@ -1,13 +1,14 @@
 
+
 name: IRCC Website Monitor
 
 on:
   schedule:
-    - cron: '*/15 8-15 * * 1-5'
+    - cron: '*/15 * * * *'
       timezone: America/Toronto
-    - cron: '0 16 * * 1-5'
-      timezone: America/Toronto
+
   workflow_dispatch:
+
 
 permissions:
   contents: write
