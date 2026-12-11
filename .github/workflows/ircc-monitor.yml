@@ -4,7 +4,7 @@ name: IRCC Website Monitor
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '7,22,37,52 * * * *'
       timezone: America/Toronto
 
   workflow_dispatch:
