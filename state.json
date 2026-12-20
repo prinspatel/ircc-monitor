@@ -1410,5 +1410,7 @@
     "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/notice-faster-processing-times-spouses-partners/reducing-processing-times-spousal-sponsorship.html": "ARCHIVED – How we are reducing processing times for spousal sponsorship - Canada.ca",
     "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/canada-taking-steps-manage-resettlement-programs.html": "Canada is taking steps to responsibly manage our resettlement programs - Canada.ca"
   },
-  "failures": {}
+  "failures": {
+    "https://www.ontario.ca/page/ontario-immigrant-nominee-program-oinp": 1
+  }
 }
