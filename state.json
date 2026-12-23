@@ -521,7 +521,7 @@
   ],
   "pages_initialized": true,
   "page_hashes": {
-    "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices.html": "4172db3684ba6e22dd2ccd2b268505f4de841d3bd52e5d73e430493682666ea4",
+    "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices.html": "84ef8cd3e1db2dd7a0993607e3cf45ba5975706290d10e35a7b48d9da2d959cc",
     "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada.html": "bac6058e1ece59ef75eccaad8d7593eb1d065be5d771e6a8d811458de27476fb",
     "https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/express-entry.html": "091fb0bf4d650ceeacd19ae84833e90c7d93778a720d9650fed0306be14a1372",
     "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/mandate/policies-operational-instructions-agreements/ministerial-instructions/express-entry-rounds/invitations.html": "df8f60e3507b4016d2508d90dc4047a5afa9b07f72cdcce1c02e18818d8f529c",
@@ -963,7 +963,8 @@
     "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/where-apply-you-canada.html": "d901045363ac5776aa0860645c69a92a0b6360f50a43cc74079f1dcfb515d0fe",
     "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/updates/2014-12-22.html": "0efe82c09f491483f8b825577fcc2a5b834e04105a7ef1d86b22d6a6a574836a",
     "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/notice-faster-processing-times-spouses-partners/reducing-processing-times-spousal-sponsorship.html": "2151e67e38426a46b5d414accad09f2b5df801960df1f52ba4ec2ad544916e84",
-    "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/canada-taking-steps-manage-resettlement-programs.html": "2ce02071b818eacbdd2a28c824a7a368c302a3b252ae42f2941b3df9ebb27551"
+    "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/canada-taking-steps-manage-resettlement-programs.html": "2ce02071b818eacbdd2a28c824a7a368c302a3b252ae42f2941b3df9ebb27551",
+    "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/canada-extends-temporary-measure-support-workers-employers-quebec.html": "037803ecbfe1fd356292e3d8e508e920e4795df1717157c12e8c74024f0bf7c5"
   },
   "page_titles": {
     "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices.html": "Notices — Immigration, Refugees and Citizenship Canada - Canada.ca",
@@ -1408,7 +1409,8 @@
     "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/where-apply-you-canada.html": "ARCHIVED – Notice – Where to apply now if you’re in the U.S.A. or Canada - Canada.ca",
     "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/updates/2014-12-22.html": "Program delivery update - December 22, 2014 - Canada.ca",
     "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/notice-faster-processing-times-spouses-partners/reducing-processing-times-spousal-sponsorship.html": "ARCHIVED – How we are reducing processing times for spousal sponsorship - Canada.ca",
-    "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/canada-taking-steps-manage-resettlement-programs.html": "Canada is taking steps to responsibly manage our resettlement programs - Canada.ca"
+    "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/canada-taking-steps-manage-resettlement-programs.html": "Canada is taking steps to responsibly manage our resettlement programs - Canada.ca",
+    "https://www.canada.ca/en/immigration-refugees-citizenship/news/notices/canada-extends-temporary-measure-support-workers-employers-quebec.html": "Canada extends temporary measure to support workers and employers in Quebec - Canada.ca"
   },
   "failures": {}
 }
